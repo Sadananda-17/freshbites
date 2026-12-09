@@ -129,9 +129,17 @@ class Command(BaseCommand):
         User = get_user_model()
         admin_user = os.getenv("ADMIN_USERNAME", "").strip()
         admin_pass = os.getenv("ADMIN_PASSWORD", "").strip()
-        if admin_user and admin_pass and not User.objects.filter(is_superuser=True).exists():
-            User.objects.create_superuser(admin_user, "admin@freshbites.local", admin_pass)
-            self.stdout.write(self.style.SUCCESS(f"Created initial admin user: {admin_user}"))
+        if admin_user and admin_pass:
+            existing_admin = User.objects.filter(username=admin_user).first()
+            if not existing_admin:
+                User.objects.create_superuser(admin_user, "admin@freshbites.local", admin_pass)
+                self.stdout.write(self.style.SUCCESS(f"Created admin user: {admin_user}"))
+            elif not existing_admin.check_password(admin_pass):
+                existing_admin.set_password(admin_pass)
+                existing_admin.is_staff = True
+                existing_admin.is_superuser = True
+                existing_admin.save()
+                self.stdout.write(self.style.SUCCESS(f"Synced admin password for: {admin_user}"))
 
         self.stdout.write(
             self.style.SUCCESS(
