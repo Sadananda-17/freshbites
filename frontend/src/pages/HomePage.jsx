@@ -90,8 +90,8 @@ export default function HomePage({ onOpenAuth }) {
       title: "Don't Tap Red",
       price: gamesCfg.DONT_TAP_RED?.price || '5.00',
       enabled: gamesCfg.DONT_TAP_RED?.enabled ?? true,
-      badge: `Arcade Reflex • ${chikkiTotal} Chikkis Left`,
-      desc: 'Tap GREEN targets fast (+1 pt) and avoid RED targets (Game Over)! Score 40+ to win ₹5, ₹10 or ₹20 Chikki!',
+      badge: `10s Turbo • ${chikkiTotal} Chikkis Left`,
+      desc: '10-second blitz! Tap GREEN targets fast (+1 pt) and avoid RED targets (Game Over)! Score 60/80/90+ to win ₹5, ₹10 or ₹20 Chikki!',
       gradient: 'from-orange-500 to-yellow-400',
       icon: Target,
     },
@@ -320,7 +320,7 @@ export default function HomePage({ onOpenAuth }) {
             </p>
           ) : coupons.length === 0 && rewards.length === 0 ? (
             <p className="text-sm text-slate-400">
-              No coupons or prizes yet. Spin the wheel or score 40+ in Don&apos;t Tap Red!
+              No coupons or prizes yet. Spin the wheel or score 60+ in Don&apos;t Tap Red!
             </p>
           ) : (
             <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">

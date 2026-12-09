@@ -206,8 +206,8 @@ def red_finish(request):
         config = ArcadeConfig.objects.select_for_update().get(pk=1)
         max_allowed_ms = (config.dont_tap_red_duration_seconds + 10) * 1000
 
-        # Server-side plausibility validation (prevent impossible tap rates or expired sessions)
-        max_plausible_score = int((min(elapsed_ms, max_allowed_ms) / 1000.0) * 10) + 5
+        # Server-side plausibility validation (supports rapid 10s two-thumb tapping up to 14/sec)
+        max_plausible_score = int((min(elapsed_ms, max_allowed_ms) / 1000.0) * 14) + 10
         is_valid = True
         if submitted_score > max_plausible_score or submitted_score > 300:
             is_valid = False

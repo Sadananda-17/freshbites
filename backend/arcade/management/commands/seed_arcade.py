@@ -118,6 +118,16 @@ class Command(BaseCommand):
         config.beat_timer_price = Decimal("5.00")
         config.spin_win_price = Decimal("5.00")
         config.dont_tap_red_price = Decimal("5.00")
+        if (
+            config.dont_tap_red_duration_seconds == 45
+            and config.red_tier_20_min == 80
+            and config.red_tier_10_min == 60
+            and config.red_tier_5_min == 40
+        ):
+            config.dont_tap_red_duration_seconds = 10
+            config.red_tier_20_min = 90
+            config.red_tier_10_min = 80
+            config.red_tier_5_min = 60
         config.save()
 
         for item in DEFAULT_SPIN_SLOTS:

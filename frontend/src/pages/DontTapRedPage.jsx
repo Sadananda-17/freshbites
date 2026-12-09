@@ -8,8 +8,7 @@ export default function DontTapRedPage({ onOpenAuth }) {
   const { playerData, refreshPlayer } = useArcade();
   const [statusData, setStatusData] = useState(null);
   const [phase, setPhase] = useState('IDLE'); // IDLE | PLAYING | RESULT
-  const [attemptId, setAttemptId] = useState(null);
-  const [timeLeft, setTimeLeft] = useState(45);
+  const [timeLeft, setTimeLeft] = useState(10);
   const [score, setScore] = useState(0);
   const [targets, setTargets] = useState([]);
   const [finishData, setFinishData] = useState(null);
@@ -24,13 +23,14 @@ export default function DontTapRedPage({ onOpenAuth }) {
   const countdownRef = useRef(null);
   const spawnerRef = useRef(null);
   const targetCounterRef = useRef(0);
+  const elapsedRef = useRef(0);
 
   const loadStatus = useCallback(async () => {
     if (!playerData?.player) return;
     try {
       const res = await apiFetch('/games/red/status/', { auth: 'player' });
       setStatusData(res);
-      setTimeLeft(res.duration_seconds || 45);
+      setTimeLeft(res.duration_seconds || 10);
     } catch (err) {
       setError(err.message);
     }
@@ -48,6 +48,18 @@ export default function DontTapRedPage({ onOpenAuth }) {
     clearInterval(countdownRef.current);
     clearTimeout(spawnerRef.current);
   };
+
+  const makeTarget = useCallback((forceGreen = false) => {
+    const id = ++targetCounterRef.current;
+    const redChance = Math.min(0.38, 0.26 + elapsedRef.current * 0.012);
+    const isRed = forceGreen ? false : Math.random() < redChance;
+    return {
+      id,
+      isRed,
+      x: 10 + Math.random() * 80,
+      y: 12 + Math.random() * 76,
+    };
+  }, []);
 
   const finishGame = useCallback(
     async (hitRed) => {
@@ -80,34 +92,26 @@ export default function DontTapRedPage({ onOpenAuth }) {
     [loadStatus, refreshPlayer]
   );
 
-  const scheduleNextSpawn = useCallback((elapsedSeconds) => {
+  const scheduleNextWave = useCallback(() => {
     if (phaseRef.current !== 'PLAYING') return;
 
-    // Gradual difficulty ramp: faster spawn and slightly higher red probability as score/time progresses
-    const currentScore = scoreRef.current;
-    const intervalMs = Math.max(290, 620 - currentScore * 3 - elapsedSeconds * 3);
-    const lifetimeMs = Math.max(950, 1750 - currentScore * 7);
-    const redChance = Math.min(0.42, 0.22 + currentScore * 0.0025);
+    const batchSize = 2;
+    const newItems = Array.from({ length: batchSize }, () => makeTarget(false));
+    const lifetimeMs = Math.max(850, 1300 - elapsedRef.current * 35);
 
-    const id = ++targetCounterRef.current;
-    const isRed = Math.random() < redChance;
-    const newTarget = {
-      id,
-      isRed,
-      x: 10 + Math.random() * 76, // % inside arena
-      y: 12 + Math.random() * 72,
-    };
+    setTargets((prev) => [...prev.slice(-12), ...newItems]);
 
-    setTargets((prev) => [...prev.slice(-6), newTarget]);
+    newItems.forEach((item) => {
+      setTimeout(() => {
+        setTargets((prev) => prev.filter((t) => t.id !== item.id));
+      }, lifetimeMs);
+    });
 
-    setTimeout(() => {
-      setTargets((prev) => prev.filter((t) => t.id !== id));
-    }, lifetimeMs);
-
-    spawnerRef.current = setTimeout(() => {
-      scheduleNextSpawn(elapsedSeconds + intervalMs / 1000);
-    }, intervalMs);
-  }, []);
+    // High-speed blitz cadence (135ms down to 90ms)
+    const intervalMs = Math.max(90, 140 - elapsedRef.current * 5);
+    elapsedRef.current += intervalMs / 1000;
+    spawnerRef.current = setTimeout(scheduleNextWave, intervalMs);
+  }, [makeTarget]);
 
   const handleStart = async () => {
     if (busy) return;
@@ -119,16 +123,26 @@ export default function DontTapRedPage({ onOpenAuth }) {
         method: 'POST',
         auth: 'player',
       });
-      const dur = res.duration_seconds || 45;
+      const dur = res.duration_seconds || 10;
       attemptIdRef.current = res.attempt.attempt_id;
-      setAttemptId(res.attempt.attempt_id);
       scoreRef.current = 0;
+      elapsedRef.current = 0;
       setScore(0);
       setTimeLeft(dur);
-      setTargets([]);
       setHitRedEnd(false);
       phaseRef.current = 'PLAYING';
       setPhase('PLAYING');
+
+      // Initial burst of 6 targets (4 guaranteed green + 2 random) for instant action
+      const initial = [
+        makeTarget(true),
+        makeTarget(true),
+        makeTarget(true),
+        makeTarget(true),
+        makeTarget(false),
+        makeTarget(false),
+      ];
+      setTargets(initial);
 
       let remaining = dur;
       countdownRef.current = setInterval(() => {
@@ -139,7 +153,7 @@ export default function DontTapRedPage({ onOpenAuth }) {
         }
       }, 1000);
 
-      scheduleNextSpawn(0);
+      spawnerRef.current = setTimeout(scheduleNextWave, 140);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -153,9 +167,11 @@ export default function DontTapRedPage({ onOpenAuth }) {
       finishGame(true);
       return;
     }
-    setTargets((prev) => prev.filter((t) => t.id !== target.id));
     scoreRef.current += 1;
     setScore(scoreRef.current);
+    // Replace tapped green immediately so rapid tapping never runs dry
+    const replacement = makeTarget(Math.random() < 0.72);
+    setTargets((prev) => [...prev.filter((t) => t.id !== target.id).slice(-13), replacement]);
   };
 
   if (!playerData?.player) {
@@ -175,7 +191,7 @@ export default function DontTapRedPage({ onOpenAuth }) {
     );
   }
 
-  const tiers = statusData?.tiers || { 20: 80, 10: 60, 5: 40 };
+  const tiers = statusData?.tiers || { 20: 90, 10: 80, 5: 60 };
   const stock = statusData?.chikki_stock || { 20: 0, 10: 0, 5: 0, total: 0 };
 
   return (
@@ -183,7 +199,7 @@ export default function DontTapRedPage({ onOpenAuth }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-orange-400">
-            Tap GREEN (+1) • Avoid RED (Game Over)
+            10s Turbo Blitz • Tap GREEN (+1) • Avoid RED (Game Over)
           </p>
           <h1 className="text-2xl sm:text-3xl font-black text-white">Don&apos;t Tap Red</h1>
         </div>
@@ -238,7 +254,7 @@ export default function DontTapRedPage({ onOpenAuth }) {
                 <p className="text-[11px] font-bold uppercase text-slate-400">Time Left</p>
                 <p
                   className={`font-mono text-2xl font-black ${
-                    timeLeft <= 10 ? 'text-rose-400 animate-pulse' : 'text-yellow-300'
+                    timeLeft <= 4 ? 'text-rose-400 animate-pulse' : 'text-yellow-300'
                   }`}
                 >
                   {timeLeft}s
@@ -246,17 +262,17 @@ export default function DontTapRedPage({ onOpenAuth }) {
               </div>
             </div>
 
-            <div className="relative h-[380px] sm:h-[430px] w-full overflow-hidden rounded-2xl border border-white/15 bg-[#040711] select-none">
+            <div className="relative h-[400px] sm:h-[440px] w-full overflow-hidden rounded-2xl border border-white/15 bg-[#040711] select-none">
               {targets.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onPointerDown={() => handleTargetTap(t)}
                   style={{ left: `${t.x}%`, top: `${t.y}%`, transform: 'translate(-50%, -50%)' }}
-                  className={`animate-pop-in absolute flex h-16 w-16 sm:h-[72px] sm:w-[72px] items-center justify-center rounded-full text-xs font-black shadow-xl active:scale-90 transition-transform ${
+                  className={`absolute flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full text-xs font-black shadow-xl active:scale-90 transition-transform ${
                     t.isRed
-                      ? 'bg-gradient-to-br from-rose-500 to-red-600 text-white ring-4 ring-rose-500/30'
-                      : 'bg-gradient-to-br from-emerald-400 to-green-500 text-slate-950 ring-4 ring-emerald-400/30'
+                      ? 'z-20 bg-gradient-to-br from-rose-500 to-red-600 text-white ring-4 ring-rose-500/30'
+                      : 'z-10 bg-gradient-to-br from-emerald-400 to-green-500 text-slate-950 ring-4 ring-emerald-400/30'
                   }`}
                 >
                   {t.isRed ? 'RED!' : '+1'}
@@ -311,11 +327,12 @@ export default function DontTapRedPage({ onOpenAuth }) {
           <div className="py-12 text-center space-y-5">
             <Target className="mx-auto h-12 w-12 text-emerald-400" />
             <div>
-              <h2 className="text-xl font-black text-white">Ready to Test Your Reflexes?</h2>
+              <h2 className="text-xl font-black text-white">10-Second Turbo Reflex Challenge!</h2>
               <p className="mt-1 text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
-                You have {statusData?.duration_seconds || 45} seconds. Tap every{' '}
-                <strong className="text-emerald-400">GREEN</strong> circle (+1 pt). Touching even ONE{' '}
-                <strong className="text-rose-400">RED</strong> circle ends the round!
+                Lots of <strong className="text-emerald-400">GREEN</strong> and{' '}
+                <strong className="text-rose-400">RED</strong> targets will flood the screen for{' '}
+                <strong>{statusData?.duration_seconds || 10} seconds</strong>. Tap Greens fast—hit
+                60+ for ₹5 Chikki, 80+ for ₹10 Chikki, 90+ for ₹20 Chikki!
               </p>
             </div>
             {statusData?.has_playable_entry ? (
@@ -325,7 +342,7 @@ export default function DontTapRedPage({ onOpenAuth }) {
                 className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 px-8 py-4 text-base font-black text-slate-950 shadow-xl hover:brightness-110"
               >
                 <Play className="h-5 w-5 fill-current" />
-                START GAME
+                START 10s BLITZ
               </button>
             ) : (
               <button

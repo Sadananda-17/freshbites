@@ -27,7 +27,7 @@ class ArcadeConfig(models.Model):
 
     dont_tap_red_enabled = models.BooleanField(default=True)
     dont_tap_red_price = models.DecimalField(max_digits=8, decimal_places=2, default=5.00)
-    dont_tap_red_duration_seconds = models.PositiveSmallIntegerField(default=45)
+    dont_tap_red_duration_seconds = models.PositiveSmallIntegerField(default=10)
 
     # Initial Chikki prize stock = 35 pieces (₹300 value)
     chikki_stock_20 = models.PositiveIntegerField(default=5)
@@ -35,9 +35,9 @@ class ArcadeConfig(models.Model):
     chikki_stock_5 = models.PositiveIntegerField(default=20)
 
     # Configurable score thresholds for Don't Tap Red
-    red_tier_20_min = models.PositiveIntegerField(default=80)
-    red_tier_10_min = models.PositiveIntegerField(default=60)
-    red_tier_5_min = models.PositiveIntegerField(default=40)
+    red_tier_20_min = models.PositiveIntegerField(default=90)
+    red_tier_10_min = models.PositiveIntegerField(default=80)
+    red_tier_5_min = models.PositiveIntegerField(default=60)
 
     updated_at = models.DateTimeField(auto_now=True)
 
