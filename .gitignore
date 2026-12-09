@@ -1,0 +1,27 @@
+# Python / Django
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.sqlite3
+backend/.env
+backend/.pgdata/
+backend/media/*
+!backend/media/qr_codes/
+backend/media/qr_codes/*
+!backend/media/qr_codes/freshbites_upi_qr.jpg
+backend/staticfiles/
+FreshBites-Gaming-Zone.zip
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
