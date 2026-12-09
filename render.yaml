@@ -4,8 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: >-
-      cd frontend && npm ci && npm run build &&
-      cd ../backend && pip install -r requirements.txt && python manage.py collectstatic --noinput
+      cd backend && pip install -r requirements.txt && python manage.py collectstatic --noinput
     startCommand: >-
       cd backend &&
       python manage.py migrate --noinput &&
